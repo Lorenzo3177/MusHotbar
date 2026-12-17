@@ -1,0 +1,185 @@
+<Window x:Class="MusHotbar.SpotifyWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="MusHotbar · Spotify" Width="494" Height="610" WindowStyle="None" ResizeMode="NoResize"
+ WindowStartupLocation="CenterScreen" AllowsTransparency="True" Background="Transparent"
+ FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True"
+ Foreground="{DynamicResource Ink}" PreviewKeyDown="OnKey">
+ <Window.Resources>
+  <SolidColorBrush x:Key="EmptyButton" Color="Transparent"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+   <Setter Property="SelectionBrush" Value="{DynamicResource Spectrum}"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="2"/>
+   <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="Padding" Value="11,4"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Hit" Padding="{TemplateBinding Padding}" CornerRadius="14" Background="{TemplateBinding Background}">
+       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hit" Property="Background" Value="{DynamicResource Down}"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter Property="Opacity" Value=".72"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".47"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{DynamicResource Over}"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+ </Window.Resources>
+ <Border x:Name="Panel" CornerRadius="24" BorderThickness="1" BorderBrush="{DynamicResource Stroke}"
+         Background="{DynamicResource Surface}" Padding="20,16,20,14">
+  <Grid>
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <Grid Height="42" Background="Transparent" MouseLeftButtonDown="Drag">
+    <StackPanel Orientation="Horizontal">
+     <Path Stroke="{DynamicResource Spectrum}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+           VerticalAlignment="Center" Margin="4,0,10,0" Data="M0,8 V14 M6,4 V18 M12,0 V22 M18,6 V16 M24,8 V14"/>
+     <TextBlock Text="MusHotbar" FontWeight="SemiBold" FontSize="19"/>
+     <TextBlock Text=" /  Spotify" FontSize="15" Foreground="{DynamicResource Muted}"/>
+    </StackPanel>
+    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+     <Button x:Name="Dj" Click="StartDj" Style="{StaticResource AccentButton}" ToolTip="Включить DJ в Spotify">
+      <StackPanel Orientation="Horizontal">
+       <Path Stroke="{DynamicResource Spectrum}" StrokeThickness="1.7" Margin="0,0,7,0" VerticalAlignment="Center"
+             Data="M1,10 V7 A6,6 0 0 1 13,7 V10 M1,8 H4 V13 H1 Z M13,8 H10 V13 H13 Z"/>
+       <TextBlock Text="AI DJ"/>
+      </StackPanel>
+     </Button>
+     <Button x:Name="LogoutButton" Click="Logout" ToolTip="Отключить Spotify на этом компьютере" Content="Отключить" FontSize="12" Visibility="Collapsed"/>
+     <Button Click="Dismiss" ToolTip="Закрыть · Esc" AutomationProperties.Name="Закрыть">
+      <Path Stroke="{DynamicResource Ink}" StrokeThickness="1.5" Data="M0,0 L11,11 M11,0 L0,11"/>
+     </Button>
+    </StackPanel>
+   </Grid>
+   <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" x:Name="Setup">
+    <StackPanel Margin="6,24,6,6">
+     <TextBlock Text="Подключить Spotify" FontSize="23" FontWeight="SemiBold"/>
+     <TextBlock Text="Ищите музыку и запускайте её на активном устройстве Spotify. Для личного приложения нужен Premium." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,7,0,20"/>
+     <Button Content="1   Открыть Spotify Developer Dashboard  ↗" Click="Dashboard" Style="{StaticResource AccentButton}" HorizontalAlignment="Left"/>
+     <TextBlock Margin="0,12,0,6" TextWrapping="Wrap" Text="2   Создайте приложение для Web API. Добавьте этот адрес в Redirect URIs и сохраните настройки."/>
+     <Border CornerRadius="12" Background="{DynamicResource Over}" Padding="9,4">
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Content="Копировать" Click="CopyUri" FontSize="12"/>
+       <TextBox x:Name="RedirectUri" FontSize="13" IsReadOnly="True"/>
+      </DockPanel>
+     </Border>
+     <TextBlock Margin="0,16,0,7" Text="3   Вставьте Client ID приложения"/>
+     <Border CornerRadius="12" Background="{DynamicResource Over}" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" Padding="8,6">
+      <TextBox x:Name="IdBox" Height="26" AutomationProperties.Name="Spotify Client ID"/>
+     </Border>
+     <TextBlock Text="Client Secret и пароль здесь не нужны." Style="{StaticResource Hint}" Margin="0,6,0,14"/>
+     <Button x:Name="LoginButton" Click="Login" Style="{StaticResource AccentButton}" Height="40" Content="Войти через Spotify  ↗"/>
+     <TextBlock Text="В браузере разрешите доступ к медиатеке и управлению воспроизведением." Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    </StackPanel>
+   </ScrollViewer>
+   <Grid Grid.Row="1" x:Name="Library" Visibility="Collapsed" Margin="0,12,0,0">
+    <Grid.RowDefinitions>
+     <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+     <RowDefinition/><RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <Border CornerRadius="16" Background="{DynamicResource Over}" BorderThickness="1" BorderBrush="{DynamicResource Stroke}" Padding="10,4,5,4">
+     <DockPanel>
+      <Path Stroke="{DynamicResource Muted}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="3,0,9,0"
+            Data="M12,6 A5.5,5.5 0 1 1 1,6 A5.5,5.5 0 1 1 12,6 M10,10 L15,15"/>
+      <Button DockPanel.Dock="Right" Content="Найти" Click="Search" FontWeight="SemiBold"/>
+      <Grid>
+       <TextBlock x:Name="Placeholder" IsHitTestVisible="False" Style="{StaticResource Hint}" Margin="5,0" Text="Название трека или исполнитель"/>
+       <TextBox x:Name="Query" MaxLength="200" TextChanged="Typed" KeyDown="SearchKey" AutomationProperties.Name="Поиск треков"/>
+      </Grid>
+     </DockPanel>
+    </Border>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,8">
+     <Button x:Name="Liked" Tag="Liked" Click="SwitchShelf" Content="♥  Любимые"/>
+     <Button x:Name="Albums" Tag="Albums" Click="SwitchShelf" Content="Альбомы" Margin="6,0"/>
+     <Button x:Name="Playlists" Tag="Playlists" Click="SwitchShelf" Content="Плейлисты"/>
+    </StackPanel>
+    <DockPanel Grid.Row="2" Margin="0,0,0,6" Height="33">
+     <Button x:Name="Back" DockPanel.Dock="Left" Content="‹" FontSize="19" Click="GoBack" Visibility="Collapsed" ToolTip="Назад"/>
+     <Button x:Name="PlayAll" DockPanel.Dock="Right" Content="▶  Включить" Click="PlayCollection" Visibility="Collapsed"/>
+     <TextBlock x:Name="Heading" Margin="6,0" FontSize="16" FontWeight="SemiBold"/>
+    </DockPanel>
+    <ScrollViewer Grid.Row="3" x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+     <ItemsControl x:Name="Items">
+      <ItemsControl.ItemTemplate>
+       <DataTemplate>
+        <Button Click="Choose" Padding="6,5" HorizontalContentAlignment="Stretch" ToolTip="{Binding ActionText}">
+         <Grid Height="42">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+          <Border Width="40" Height="40" Background="{DynamicResource Over}" CornerRadius="8">
+           <Grid>
+            <TextBlock Text="♫" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center"/>
+            <Image Source="{Binding Picture}" Stretch="Uniform"/>
+           </Grid>
+          </Border>
+          <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
+           <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"/>
+           <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}"/>
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding Duration}" Style="{StaticResource Hint}"/>
+          <TextBlock Grid.Column="3" Text="{Binding Glyph}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Spectrum}" FontSize="15"/>
+         </Grid>
+        </Button>
+       </DataTemplate>
+      </ItemsControl.ItemTemplate>
+     </ItemsControl>
+    </ScrollViewer>
+    <Grid Grid.Row="4" Margin="0,8,0,0">
+     <Button x:Name="PrevPage" HorizontalAlignment="Left" Content="‹  Назад" Click="Previous"/>
+     <TextBlock x:Name="Range" Style="{StaticResource Hint}" HorizontalAlignment="Center"/>
+     <Button x:Name="NextPage" HorizontalAlignment="Right" Content="Далее  ›" Click="Next"/>
+    </Grid>
+   </Grid>
+   <StackPanel Grid.Row="2">
+    <TextBlock x:Name="Status" Margin="5,6,5,0" TextWrapping="Wrap" MaxHeight="54" Style="{StaticResource Hint}"/>
+    <Border x:Name="PlayerBar" Visibility="Collapsed" CornerRadius="15" Background="{DynamicResource Over}" Margin="0,6,0,0" Padding="9,7">
+     <DockPanel>
+      <Border x:Name="PlayerCover" CornerRadius="7" Width="36" Height="36" Margin="0,0,12,0"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+       <Button x:Name="PrevSong" Tag="prev" ToolTip="Предыдущий трек" Click="Transport">
+        <Path Fill="{DynamicResource Ink}" Data="M0,1 H2 V13 H0 Z M13,1 L3,7 L13,13 Z"/>
+       </Button>
+       <Button x:Name="ToggleSong" Tag="toggle" Click="Transport">
+        <Path x:Name="PlayShape" Fill="{DynamicResource Spectrum}"/>
+       </Button>
+       <Button x:Name="NextSong" Tag="next" ToolTip="Следующий трек" Click="Transport">
+        <Path Fill="{DynamicResource Ink}" Data="M11,1 H13 V13 H11 Z M0,1 L10,7 L0,13 Z"/>
+       </Button>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock x:Name="PlayerTitle" FontWeight="SemiBold"/>
+       <TextBlock x:Name="PlayerArtist" Style="{StaticResource Hint}"/>
+      </StackPanel>
+     </DockPanel>
+    </Border>
+   </StackPanel>
+  </Grid>
+ </Border>
+</Window>
