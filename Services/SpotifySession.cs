@@ -81,7 +81,7 @@ internal sealed partial class SpotifySession : IDisposable
         expires = DateTimeOffset.UtcNow.AddSeconds(result.GetProperty("expires_in").GetInt32() - 60);
     }
 
-    internal async Task<JsonElement> Request(string path, CancellationToken token, object? body = null, bool put = false)
+    internal async Task<JsonElement> Request(string path, CancellationToken token, object? body = null, HttpMethod? method = null)
     {
         using var active = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
         var ct = active.Token;
@@ -97,7 +97,7 @@ internal sealed partial class SpotifySession : IDisposable
                     await Exchange(ClientId, new() { ["grant_type"] = "refresh_token", ["refresh_token"] = refresh }, ct);
             }
             finally { mutex.Release(); }
-            using var request = new HttpRequestMessage(put ? HttpMethod.Put : HttpMethod.Get, "https://api.spotify.com/v1/" + path);
+            using var request = new HttpRequestMessage(method ?? HttpMethod.Get, "https://api.spotify.com/v1/" + path);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
             if (body != null) request.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
             using var reply = await http.SendAsync(request, ct);
@@ -108,12 +108,12 @@ internal sealed partial class SpotifySession : IDisposable
             if (!reply.IsSuccessStatusCode) throw new SpotifyError((int)reply.StatusCode switch
             {
                 403 => "Нет доступа. Проверьте Premium и разрешения приложения.",
-                404 when put => "Откройте Spotify и включите любой трек на нужном устройстве.",
+                404 when request.Method != HttpMethod.Get => "Откройте Spotify и включите любой трек на нужном устройстве.",
                 404 => "Этот раздел недоступен через Spotify API.",
                 429 => "Достигнут лимит Spotify. Попробуйте позже.",
                 _ => $"Spotify вернул ошибку {(int)reply.StatusCode}."
             }, (int)reply.StatusCode);
-            if (put || reply.StatusCode == HttpStatusCode.NoContent) return default;
+            if (request.Method != HttpMethod.Get || reply.StatusCode == HttpStatusCode.NoContent) return default;
             return await reply.Content.ReadFromJson(ct);
         }
         throw new SpotifyError("Подключите Spotify заново.", 401);

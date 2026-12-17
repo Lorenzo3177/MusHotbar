@@ -124,7 +124,7 @@ public partial class Widget
             if (!match.Liked) await spotify.SaveTrack(match.Uri, CancellationToken.None);
             if (closing || !ReferenceEquals(song, shown) || !spotify.Connected) return;
             current = match with { Liked = true };
-            mini?.RefreshLiked();
+            mini?.Saved(match.Uri);
             UpdateHeart();
             HeartShape.BeginAnimation(OpacityProperty, new DoubleAnimation(.25, 1, TimeSpan.FromMilliseconds(280)));
         }
@@ -133,6 +133,13 @@ public partial class Widget
             if (!closing && ReferenceEquals(song, shown)) UpdateHeart(SpotifySession.Explain(ex));
         }
         finally { saving = false; Heart.Opacity = 1; }
+    }
+
+    internal void Saved(string uri)
+    {
+        if (current?.Uri != uri) return;
+        current = current with { Liked = true };
+        UpdateHeart();
     }
 
     void OpenDj(object sender, RoutedEventArgs e)

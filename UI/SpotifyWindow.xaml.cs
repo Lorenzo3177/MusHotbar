@@ -13,6 +13,7 @@ internal partial class SpotifyWindow : Window
     readonly Stack<Selection> history = new();
     CancellationTokenSource? loading;
     Selection selection = new(Shelf.Liked, "Любимые треки");
+    Selection libraryPage = new(Shelf.Liked, "Любимые треки");
     int? more;
 
     internal SpotifyWindow(Widget widget, SpotifySession session)
@@ -26,12 +27,10 @@ internal partial class SpotifyWindow : Window
         IdBox.Text = spotify.ClientId;
         Loaded += (_, _) => ConnectionChanged();
         spotify.Changed += ConnectionChanged;
-        widget.Player.Changed += ShowPlayer;
-        widget.Player.TrackChanged += ShowPlayer;
+        InitializePlayer();
         Closed += (_, _) =>
         {
-            widget.Player.Changed -= ShowPlayer;
-            widget.Player.TrackChanged -= ShowPlayer;
+            StopPlayer();
             spotify.Changed -= ConnectionChanged;
             life.Cancel();
             loading?.Dispose();
@@ -48,32 +47,12 @@ internal partial class SpotifyWindow : Window
         Status.Text = "";
         Setup.Visibility = spotify.Connected ? Visibility.Collapsed : Visibility.Visible;
         Library.Visibility = LogoutButton.Visibility = spotify.Connected ? Visibility.Visible : Visibility.Collapsed;
-        ShowPlayer();
+        ResetPlayer();
         if (spotify.Connected)
         {
             Query.Focus();
             Load(new(Shelf.Liked, "Любимые треки"));
         }
-    }
-
-    void ShowPlayer()
-    {
-        var song = widget.DisplayedTrack;
-        PlayerBar.Visibility = spotify.Connected && song.IsSpotify ? Visibility.Visible : Visibility.Collapsed;
-        if (PlayerBar.Visibility != Visibility.Visible) return;
-        PlayerTitle.Text = song.Title;
-        PlayerArtist.Text = song.Artist;
-        PlayerCover.Background = widget.Cover.Background;
-        ToggleSong.ToolTip = widget.Play.ToolTip;
-        PlayShape.Data = widget.PlayIcon.Data;
-        PrevSong.IsEnabled = widget.Prev.IsEnabled;
-        ToggleSong.IsEnabled = widget.Play.IsEnabled;
-        NextSong.IsEnabled = widget.Next.IsEnabled;
-    }
-
-    async void Transport(object sender, RoutedEventArgs e)
-    {
-        if (widget.Player.Song.IsSpotify) await widget.Player.Send((string)((Button)sender).Tag);
     }
 
     void Dashboard(object sender, RoutedEventArgs e)
@@ -119,7 +98,22 @@ internal partial class SpotifyWindow : Window
     {
         if (string.IsNullOrWhiteSpace(Query.Text)) { Query.Focus(); return; }
         history.Clear();
-        Load(new(Shelf.Search, Query.Text.Trim()));
+        var filter = selection.Section == Shelf.Search ? selection.Filter : Filter.Track;
+        Load(new(Shelf.Search, Query.Text.Trim(), Filter: filter));
+    }
+
+    void ChangeFilter(object sender, RoutedEventArgs e)
+    {
+        var filter = Enum.Parse<Filter>((string)((Button)sender).Tag);
+        var term = selection.Section == Shelf.Search ? Query.Text.Trim() : selection.Name;
+        if (term.Length == 0) { Query.Focus(); return; }
+        Load(selection with { Name = term, Filter = filter, Offset = 0 });
+    }
+
+    void OpenArtist(object sender, RoutedEventArgs e)
+    {
+        try { SpotifySession.Open("https://open.spotify.com/artist/" + selection.Id); }
+        catch (Exception ex) { Status.Text = SpotifySession.Explain(ex); }
     }
     void SwitchShelf(object sender, RoutedEventArgs e)
     {
@@ -127,6 +121,13 @@ internal partial class SpotifyWindow : Window
         history.Clear();
         var section = Enum.Parse<Shelf>((string)((Button)sender).Tag);
         Load(new(section, section switch { Shelf.Liked => "Любимые треки", Shelf.Albums => "Сохранённые альбомы", _ => "Мои плейлисты" }));
+    }
+
+    void ReturnToLibrary(object sender, RoutedEventArgs e)
+    {
+        Query.Clear();
+        history.Clear();
+        Load(libraryPage);
     }
 
     void GoBack(object sender, RoutedEventArgs e)
@@ -137,8 +138,38 @@ internal partial class SpotifyWindow : Window
     {
         if (spotify.Connected && selection.Section == Shelf.Liked) Load(selection);
     }
-    void Previous(object sender, RoutedEventArgs e) => Load(selection with { Offset = Math.Max(0, selection.Offset - (selection.Section == Shelf.Search ? 10 : 30)) });
+    void Previous(object sender, RoutedEventArgs e) => Load(selection with { Offset = Math.Max(0, selection.Offset - selection.PageSize) });
     void Next(object sender, RoutedEventArgs e) { if (more is int index) Load(selection with { Offset = index }); }
+
+    static void Highlight(Button tab, bool selected)
+    {
+        tab.SetResourceReference(BackgroundProperty, selected ? "Over" : "EmptyButton");
+        tab.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
+    }
+
+    void ShowPage(Selection page)
+    {
+        var section = page.Section;
+        bool search = section == Shelf.Search, artist = section == Shelf.Artist;
+        if (search && Query.Text.Trim() != page.Name) Query.Text = page.Name;
+        Back.Content = artist ? "‹   К результатам поиска" : "‹";
+        Back.FontSize = artist ? 13 : 19;
+        Heading.Text = page.Name;
+        Heading.Visibility = search || artist ? Visibility.Collapsed : Visibility.Visible;
+        SearchFilters.Visibility = search ? Visibility.Visible : Visibility.Collapsed;
+        ArtistPage.Visibility = artist ? Visibility.Visible : Visibility.Collapsed;
+        Shelves.Visibility = artist || search ? Visibility.Collapsed : Visibility.Visible;
+        Navigation.Margin = new Thickness(0, artist || search ? 8 : 0, 0, 6);
+        ArtistPage.DataContext = artist ? page.Source : null;
+        Initial.Text = artist && page.Name.Length > 0 ? System.Globalization.StringInfo.GetNextTextElement(page.Name) : "";
+        Back.Visibility = history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PlayAll.Visibility = section is Shelf.Album or Shelf.Playlist ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var tab in new[] { Liked, Albums, Playlists })
+            Highlight(tab, tab.Tag.ToString() == section.ToString() || (section == Shelf.Album && tab == Albums)
+                || (section == Shelf.Playlist && tab == Playlists));
+        foreach (var tab in new[] { FindTracks, FindArtists, FindAlbums, ArtistTracks, ArtistAlbums, ArtistSingles })
+            Highlight(tab, tab.Tag.ToString() == page.Filter.ToString());
+    }
 
     async void Load(Selection page)
     {
@@ -147,21 +178,13 @@ internal partial class SpotifyWindow : Window
         loading = CancellationTokenSource.CreateLinkedTokenSource(life.Token);
         var ct = loading.Token;
         selection = page;
-        var section = page.Section;
-        Heading.Text = section == Shelf.Search ? $"Поиск · {page.Name}" : page.Name;
-        Back.Visibility = history.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PlayAll.Visibility = section is Shelf.Album or Shelf.Playlist ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var tab in new[] { Liked, Albums, Playlists })
-        {
-            bool selected = tab.Tag.ToString() == section.ToString() || (section == Shelf.Album && tab == Albums)
-                || (section == Shelf.Playlist && tab == Playlists);
-            tab.SetResourceReference(BackgroundProperty, selected ? "Over" : "EmptyButton");
-            tab.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal;
-        }
+        if (page.Section is Shelf.Liked or Shelf.Playlists or Shelf.Albums) libraryPage = page;
+        ShowPage(page);
         Scroll.ScrollToTop();
         Items.ItemsSource = null;
         more = null;
         PrevPage.IsEnabled = page.Offset > 0;
+        Pager.Visibility = page.Offset > 0 ? Visibility.Visible : Visibility.Collapsed;
         NextPage.IsEnabled = false;
         Range.Text = "";
         Status.Text = "Загрузка…";
@@ -172,9 +195,10 @@ internal partial class SpotifyWindow : Window
             Items.ItemsSource = result.Items;
             more = result.Next;
             NextPage.IsEnabled = more.HasValue;
+            if (more.HasValue) Pager.Visibility = Visibility.Visible;
             if (result.Items.Length > 0)
                 Range.Text = $"{result.Items.First().Index + 1} – {result.Items.Last().Index + 1}";
-            Status.Text = result.Items.Length == 0 ? "Доступных треков или подборок нет." : "";
+            Status.Text = result.Items.Length == 0 ? "Ничего не найдено." : "";
         }
         catch (Exception ex) { if (!ct.IsCancellationRequested) Status.Text = SpotifySession.Explain(ex); }
     }
@@ -185,20 +209,25 @@ internal partial class SpotifyWindow : Window
         if (entry.Kind == "track") { Play(entry); return; }
         if (entry.Id == SpotifySession.DjId) { StartDj(Dj, e); return; }
         history.Push(selection);
-        Load(new(entry.Kind == "album" ? Shelf.Album : Shelf.Playlist, entry.Name, entry.Id));
+        var section = entry.Kind switch { "artist" => Shelf.Artist, "album" => Shelf.Album, _ => Shelf.Playlist };
+        Load(new(section, entry.Name, entry.Id, Source: entry));
     }
-    void PlayCollection(object sender, RoutedEventArgs e) =>
-        Play(new(selection.Section == Shelf.Album ? "album" : "playlist", selection.Id, selection.Name, "", null, 0));
+    void PlayCollection(object sender, RoutedEventArgs e)
+    {
+        if (selection.Source is { } source) Play(source);
+    }
 
     async void Play(MusicRow row)
     {
-        if (loading == null) return;
-        var ct = loading.Token;
+        if (playerSession == null) return;
+        var ct = playerSession.Token;
+        var origin = selection;
         try
         {
             Status.Text = "Запуск…";
-            await spotify.Play(row, selection, ct);
-            if (!ct.IsCancellationRequested) Status.Text = "▶  " + row.Name;
+            await spotify.Play(row, origin, ct, Items.ItemsSource as MusicRow[]);
+            ScheduleRefresh();
+            if (!ct.IsCancellationRequested && ReferenceEquals(origin, selection)) Status.Text = "";
         }
         catch (Exception ex) { if (!ct.IsCancellationRequested) Status.Text = SpotifySession.Explain(ex); }
     }
@@ -209,6 +238,7 @@ internal partial class SpotifyWindow : Window
         try
         {
             var direct = await spotify.StartDj(life.Token);
+            if (direct) ScheduleRefresh();
             Status.Text = direct ? "Запрос на запуск AI DJ отправлен." : "Открыл DJ в Spotify. При необходимости нажмите Play в клиенте.";
         }
         catch (Exception ex) { Status.Text = SpotifySession.Explain(ex); }

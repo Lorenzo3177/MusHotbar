@@ -24,8 +24,8 @@ public partial class Widget : Window
     bool expanded, closing, locating, hidden;
     Slot slot = new(0, 0, 500, 48, 1, false);
     long lastCheck;
-    static readonly Geometry PauseShape = Geometry.Parse("M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z");
-    static readonly Geometry PlayShape = Geometry.Parse("M1,0 L13,7 L1,14 Z");
+    internal static readonly Geometry PauseShape = Geometry.Parse("M0,0 H4 V14 H0 Z M8,0 H12 V14 H8 Z");
+    internal static readonly Geometry PlayShape = Geometry.Parse("M1,0 L13,7 L1,14 Z");
 
     public Widget() : this(null) { }
     internal Widget(Media? source, SpotifySession? client = null)
