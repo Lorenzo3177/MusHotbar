@@ -145,7 +145,7 @@ internal sealed class SpotifyChecks : HttpMessageHandler
         SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
         var handler = new SpotifyChecks();
         using var session = new SpotifySession(handler);
-        var widget = new Widget(null, session);
+        var widget = new Widget(null, session, new Preferences());
         widget.ShowSong(new Track("Sunset Drive", "FM-84", art[1], Palette.From(art[1]), true), false);
         widget.Expand(true, false);
         widget.ShowPlayback(new Playback(false, true, true, true, true, 0, 268, 84));

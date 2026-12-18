@@ -10,6 +10,7 @@ internal partial class SettingsWindow : Window
 {
     readonly Widget widget;
     readonly Preferences prefs;
+    bool settingMode;
     internal event Action? SuspendRequested;
     internal event Action? ExitRequested;
 
@@ -62,7 +63,12 @@ internal partial class SettingsWindow : Window
         prefs = widget.Options;
         InitializeComponent();
         Resources.MergedDictionaries.Add(widget.Resources);
-        if (widget.IsLoaded && !widget.ShortcutBound) Shortcut.Text = "Сочетание занято";
+        MaxHeight = SystemParameters.WorkArea.Height - 16;
+        if (widget.IsLoaded && !widget.ShortcutBound)
+        {
+            Shortcut.Text = "Сочетание занято";
+            CapsuleHint.Text = "Смахните капсулу влево или вправо с зажатой ЛКМ. Вернуть её можно в настройках.";
+        }
         Art.SetBinding(System.Windows.Controls.Border.BackgroundProperty, new Binding("Background") { Source = widget.Cover });
         MusicNote.SetBinding(VisibilityProperty, new Binding("Visibility") { Source = widget.Note });
         Song.SetBinding(System.Windows.Controls.TextBlock.TextProperty, new Binding("Text") { Source = widget.TitleText });
@@ -70,10 +76,10 @@ internal partial class SettingsWindow : Window
         Artist.SetBinding(VisibilityProperty, new Binding("Visibility") { Source = widget.ArtistText });
         Visualizer.IsChecked = prefs.Visualizer;
         HideIdle.IsChecked = prefs.HideIdle;
-        Radius.Value = prefs.CornerRadius;
-        UpdateRadius();
+        ShowMode(false);
         Radius.ValueChanged += (_, _) =>
         {
+            if (settingMode) return;
             UpdateRadius();
             if (!Radius.IsMouseCaptureWithin) prefs.Save();
         };
@@ -81,16 +87,63 @@ internal partial class SettingsWindow : Window
         try { Startup.IsChecked = Preferences.AutoStart; }
         catch (Exception ex) { Log.Error(ex); Startup.IsEnabled = false; }
         UpdateLabels();
+        UpdateRestoreButton();
+        widget.ManualVisibilityChanged += UpdateRestoreButton;
+        Closed += (_, _) => widget.ManualVisibilityChanged -= UpdateRestoreButton;
         Activated += (_, _) => UpdateLabels();
+    }
+
+    void ChangeMode(object sender, RoutedEventArgs e)
+    {
+        bool capsule = sender == CapsuleMode;
+        if (prefs.Capsule == capsule) return;
+        prefs.Capsule = capsule;
+        widget.ApplyOptions();
+        ShowMode(SystemParameters.ClientAreaAnimation);
+        UpdateLabels();
+    }
+
+    void ShowMode(bool animate)
+    {
+        bool capsule = prefs.Capsule;
+        double start = ModeSlide.X + (System.Windows.Controls.Grid.GetColumn(Choice) - (capsule ? 1 : 0)) * Choice.ActualWidth;
+        System.Windows.Controls.Grid.SetColumn(Choice, capsule ? 1 : 0);
+        ModeSlide.BeginAnimation(TranslateTransform.XProperty, animate ?
+            new DoubleAnimation(start, 0, TimeSpan.FromMilliseconds(225))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            } : null);
+        HotbarMode.FontWeight = capsule ? FontWeights.Normal : FontWeights.SemiBold;
+        CapsuleMode.FontWeight = capsule ? FontWeights.SemiBold : FontWeights.Normal;
+        HotbarMode.Opacity = capsule ? .7 : 1;
+        CapsuleMode.Opacity = capsule ? 1 : .7;
+        OffsetLabel.Text = capsule ? "Отступ сверху" : "Отступ слева";
+        HotbarHint.Visibility = capsule ? Visibility.Collapsed : Visibility.Visible;
+        CapsuleHint.Visibility = capsule ? Visibility.Visible : Visibility.Collapsed;
+        HideIdle.Content = capsule ? "Скрывать на паузе" : "Скрывать без музыки";
+        HideIdle.IsEnabled = !capsule;
+        HideIdle.IsChecked = capsule || prefs.HideIdle;
+        HideIdle.Opacity = capsule ? .65 : 1;
+        settingMode = true;
+        Radius.Maximum = capsule ? 20 : 22;
+        Radius.Value = capsule ? prefs.CapsuleRadius : prefs.CornerRadius;
+        settingMode = false;
+        UpdateRadius();
     }
 
     void UpdateRadius()
     {
-        prefs.CornerRadius = (int)Math.Round(Radius.Value);
-        RadiusValue.Text = $"{prefs.CornerRadius} px";
-        PreviewCard.CornerRadius = new CornerRadius(prefs.CornerRadius * 62.0 / 44);
+        int value = (int)Math.Round(Radius.Value);
+        if (prefs.Capsule) prefs.CapsuleRadius = value;
+        else prefs.CornerRadius = value;
+        RadiusValue.Text = $"{value} px";
+        PreviewCard.CornerRadius = new CornerRadius(value * 31.0 / Radius.Maximum);
         widget.UpdateCorners();
     }
+
+    int CurrentOffset => prefs.Capsule ? prefs.CapsuleOffset : prefs.Offset;
+    int MinimumOffset => prefs.Capsule ? 0 : 4;
 
     void UpdateLabels()
     {
@@ -98,9 +151,9 @@ internal partial class SettingsWindow : Window
         int index = prefs.Monitor < count ? prefs.Monitor : 0;
         ScreenName.Text = index == 0 ? "Основной" : $"Экран {index + 1}";
         ScreenPrev.IsEnabled = ScreenNext.IsEnabled = count > 1;
-        Offset.Text = $"{prefs.Offset} px";
-        Less.IsEnabled = prefs.Offset > 4;
-        More.IsEnabled = prefs.Offset < 128;
+        Offset.Text = $"{CurrentOffset} px";
+        Less.IsEnabled = CurrentOffset > MinimumOffset;
+        More.IsEnabled = CurrentOffset < 128;
     }
 
     void ChangeScreen(object sender, RoutedEventArgs e)
@@ -112,13 +165,15 @@ internal partial class SettingsWindow : Window
     }
     void ChangeOffset(object sender, RoutedEventArgs e)
     {
-        prefs.Offset = Math.Clamp(prefs.Offset + (sender == More ? 4 : -4), 4, 128);
+        int value = Math.Clamp(CurrentOffset + (sender == More ? 4 : -4), MinimumOffset, 128);
+        if (prefs.Capsule) prefs.CapsuleOffset = value;
+        else prefs.Offset = value;
         UpdateOptions(sender, e);
     }
     void UpdateOptions(object sender, RoutedEventArgs e)
     {
         prefs.Visualizer = Visualizer.IsChecked == true;
-        prefs.HideIdle = HideIdle.IsChecked == true;
+        if (!prefs.Capsule) prefs.HideIdle = HideIdle.IsChecked == true;
         UpdateLabels();
         widget.ApplyOptions();
     }
@@ -138,6 +193,8 @@ internal partial class SettingsWindow : Window
     }
     void KeyPressed(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); }
     void Dismiss(object sender, RoutedEventArgs e) => Close();
+    void UpdateRestoreButton() => RestoreButton.Visibility = widget.ManuallyHidden ? Visibility.Visible : Visibility.Collapsed;
+    void Restore(object sender, RoutedEventArgs e) => widget.RestoreCapsule();
     void OpenLibrary(object sender, RoutedEventArgs e) => widget.ShowSpotify();
     void Pause(object sender, RoutedEventArgs e) => SuspendRequested?.Invoke();
     void ExitApp(object sender, RoutedEventArgs e) => ExitRequested?.Invoke();

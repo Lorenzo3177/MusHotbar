@@ -144,7 +144,7 @@ class Checks
         for (int i = 0; i < 40; i++) spectrum.Read(bars);
         Check(bars.Max() < .01, "silence");
 
-        var widget = new Widget();
+        var widget = new Widget(null, new SpotifySession(new SpotifyChecks()), new Preferences());
         int originalRadius = widget.Options.CornerRadius;
         foreach (var radius in new[] { 0, 12, 22, 32, -1 })
         {
@@ -225,6 +225,7 @@ class Checks
             RenderFor(250);
             Check(SlidePosition(toggle) == (target ? 20 : 0), "switch final state");
         }
+        CapsuleChecks.Run(samples, Check);
         Console.WriteLine($"{checks} checks passed");
         app.Shutdown();
     }

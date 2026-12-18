@@ -7,22 +7,32 @@ internal class Preferences
 {
     public bool Visualizer { get; set; } = true;
     public bool HideIdle { get; set; }
+    public bool Capsule { get; set; }
+    public int CapsuleOffset { get; set; } = 12;
+    public int CapsuleRadius { get; set; } = 20;
     public int Offset { get; set; } = 8;
     public int CornerRadius { get; set; } = 12;
     public int Monitor { get; set; }
-    static string FileName => Path.Combine(Log.Home, "settings.json");
-    public static Preferences Load()
+    string fileName = Path.Combine(Log.Home, "settings.json");
+    public static Preferences Load(string? path = null)
     {
-        try { if (File.Exists(FileName)) return JsonSerializer.Deserialize<Preferences>(File.ReadAllText(FileName)) ?? new(); }
+        var preferences = new Preferences();
+        path ??= preferences.fileName;
+        try
+        {
+            if (File.Exists(path))
+                preferences = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path)) ?? preferences;
+        }
         catch (Exception e) { Log.Error(e); }
-        return new();
+        preferences.fileName = path;
+        return preferences;
     }
     public void Save()
     {
         try
         {
-            Directory.CreateDirectory(Log.Home);
-            File.WriteAllText(FileName, JsonSerializer.Serialize(this));
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(fileName))!);
+            File.WriteAllText(fileName, JsonSerializer.Serialize(this));
         }
         catch (Exception e) { Log.Error(e); }
     }

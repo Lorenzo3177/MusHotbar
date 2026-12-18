@@ -5,7 +5,7 @@ using System.Windows.Forms;
 
 namespace MusHotbar;
 
-internal readonly record struct Slot(int X, int Y, int Width, int Height, double Scale, bool Floating)
+internal readonly record struct Slot(int X, int Y, int Width, int Height, double Scale, bool Floating, bool Capsule = false, int TopInset = 0)
 {
     public double Room => Math.Floor(Width / Scale);
     public double Thickness => Math.Min(44, Math.Floor(Height / Scale) - 4);
@@ -19,6 +19,8 @@ internal static class Dock
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string name, string? title);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Bounds rect);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(System.Drawing.Point point, uint flags);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
     [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
@@ -44,10 +46,31 @@ internal static class Dock
         }
     }
 
-    public static Slot Locate(int monitor, int offset, Action<string>? trace = null)
+    static Screen Display(int index)
     {
         var screens = Screen.AllScreens.OrderByDescending(s => s.Primary).ThenBy(s => s.Bounds.X).ToArray();
-        var screen = screens.ElementAtOrDefault(monitor) ?? screens[0];
+        return screens.ElementAtOrDefault(index) ?? screens[0];
+    }
+
+    public static Slot LocateCapsule(int monitor, int offset)
+    {
+        var screen = Display(monitor);
+        var handle = MonitorFromPoint(screen.Bounds.Location, 2);
+        double scale = GetDpiForMonitor(handle, 0, out var dpi, out _) == 0 ? Math.Max(1, dpi / 96d) : 1;
+        return CapsuleSlot(screen.WorkingArea, scale, offset);
+    }
+
+    internal static Slot CapsuleSlot(System.Drawing.Rectangle area, double scale, int offset)
+    {
+        int width = Math.Min(area.Width, (int)Math.Round(360 * scale));
+        int height = (int)Math.Round(166 * scale);
+        int top = Math.Clamp((int)Math.Round(offset * scale), 0, Math.Max(0, area.Height - height));
+        return new(area.Left + (area.Width - width) / 2, area.Top + top, width, height, scale, true, true, top);
+    }
+
+    public static Slot Locate(int monitor, int offset, Action<string>? trace = null)
+    {
+        var screen = Display(monitor);
         var area = screen.WorkingArea;
         double scale = 1;
         int pad = offset;

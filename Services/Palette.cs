@@ -3,6 +3,8 @@ namespace MusHotbar;
 internal record Palette(Color Left, Color Right, Color Text, Color Secondary, Color Start,
                         Color End, Color Edge, Color Rail, Color Hover, Color Pressed)
 {
+    public Color CapsuleLeft => Blend(Left, Gray(2), .34);
+    public Color CapsuleRight => Blend(Right, Gray(2), .68);
     public static readonly Palette Neutral = Create(Gray(105), Gray(178));
     static Color Gray(byte level) => Color.FromRgb(level, level, level);
     static Color Blend(Color a, Color b, double weight, byte alpha = 255)

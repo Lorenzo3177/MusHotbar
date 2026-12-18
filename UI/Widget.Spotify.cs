@@ -33,10 +33,16 @@ public partial class Widget
         if (message == HotkeyMessage && wParam == SpotifyKey && !closing)
         {
             handled = true;
-            if (mini?.IsActive == true) mini.Close();
-            else ShowSpotify();
+            HandleShortcut();
         }
         return IntPtr.Zero;
+    }
+
+    internal void HandleShortcut()
+    {
+        if (RestoreCapsule()) return;
+        if (mini?.IsActive == true) mini.Close();
+        else ShowSpotify();
     }
 
     internal void ShowSpotify()
@@ -87,7 +93,7 @@ public partial class Widget
         Heart.Visibility = shown.IsSpotify ? Visibility.Visible : Visibility.Collapsed;
         DjLink.Visibility = Visibility.Collapsed;
         UpdateHeart();
-        if (expanded && (before != Heart.Visibility || wasDj == Visibility.Visible)) Position(true);
+        if (!capsule && expanded && (before != Heart.Visibility || wasDj == Visibility.Visible)) Position(true);
         if (!expanded || !shown.IsSpotify || !spotify.Connected) return;
         inspect = new();
         var ct = inspect.Token;
@@ -102,7 +108,7 @@ public partial class Widget
             if (track?.Dj == true)
             {
                 DjLink.Visibility = Visibility.Visible;
-                Position(true);
+                if (!capsule) Position(true);
             }
         }
         catch (Exception ex) { if (!ct.IsCancellationRequested) UpdateHeart(SpotifySession.Explain(ex)); }

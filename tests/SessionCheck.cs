@@ -67,7 +67,8 @@ internal static class SessionCheck
         Media NewMedia() => new Media(Application.Current.Dispatcher,
             m => m.GetSessions().FirstOrDefault(s => s.SourceAppUserModelId == source));
         Media? current = null;
-        using var tray = new TrayHost(() => new Widget(current = NewMedia()), () => throw new Exception("Unexpected exit"));
+        using var tray = new TrayHost(() => new Widget(current = NewMedia(), options: new Preferences { Capsule = false }),
+            () => throw new Exception("Unexpected exit"));
         tray.Resume();
         var widget = tray.Current!;
         Console.WriteLine($"Ctrl+Backslash registered: {widget.ShortcutBound}");
