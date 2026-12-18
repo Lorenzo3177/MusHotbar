@@ -16,7 +16,6 @@ public partial class Widget : Window
     readonly Media media;
     readonly DispatcherTimer frame = new(), check = new() { Interval = TimeSpan.FromSeconds(2) };
     bool firstPressOnPill;
-    internal event Action? SuspendRequested;
     internal event Action? SettingsRequested;
     internal Preferences Options => prefs;
     internal bool TimersActive => frame.IsEnabled || check.IsEnabled || pauseGrace.IsEnabled || moving || resizing;
@@ -250,12 +249,10 @@ public partial class Widget : Window
     internal bool HandlePress(DependencyObject origin, int clickCount, Point position = default)
     {
         if (closing) return false;
-        // The layout can move a transport button underneath the second press.
-        // WPF already checks the double-click time and distance for this window.
+        // Toggle only once, even if a transport button moves under the second press.
         if (clickCount == 2 && firstPressOnPill)
         {
             firstPressOnPill = false;
-            if (!capsule) SuspendRequested?.Invoke();
             return true;
         }
         firstPressOnPill = false;

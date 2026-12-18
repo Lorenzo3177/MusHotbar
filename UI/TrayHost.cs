@@ -38,7 +38,6 @@ internal sealed class TrayHost : IDisposable
         if (disposed || Current != null) return;
         var widget = Current = create();
         Application.Current.MainWindow = widget;
-        widget.SuspendRequested += Suspend;
         widget.SettingsRequested += ShowSettings;
         widget.Closed += WidgetClosed;
         icon.Text = "MusHotbar · Двойной щелчок — настройки";
@@ -58,7 +57,6 @@ internal sealed class TrayHost : IDisposable
         Current = null;
         Settings?.Close();
         widget.Closed -= WidgetClosed;
-        widget.SuspendRequested -= Suspend;
         widget.SettingsRequested -= ShowSettings;
         widget.Close();
         icon.Text = "MusHotbar остановлен · Двойной щелчок — включить";

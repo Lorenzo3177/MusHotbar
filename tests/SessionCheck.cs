@@ -137,7 +137,9 @@ internal static class SessionCheck
         if (tray.Settings != settings) throw new Exception("Duplicate settings window");
         widget.HandlePress(widget.OneLine, 1);
         widget.HandlePress(widget.OneLine, 2);
-        await Task.Delay(System.Windows.Forms.SystemInformation.DoubleClickTime + 150);
+        if (tray.Current != widget || !widget.Full.IsHitTestVisible || !media.Connected)
+            throw new Exception("Double click should open the hotbar once and keep it running");
+        settings.SuspendButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         if (widget.IsVisible || widget.ShortcutBound || widget.TimersActive || widget.Capturing || media.Connected ||
             tray.Current != null || tray.Settings != null || settings.IsVisible ||
             control.PlaybackStatus != MediaPlaybackStatus.Playing)
@@ -164,9 +166,12 @@ internal static class SessionCheck
         resumed.Expand(true, false);
         resumed.HandlePress(resumed.Cover, 1);
         resumed.HandlePress(resumed.Cover, 2);
+        if (tray.Current != resumed || resumed.Full.IsHitTestVisible || !current!.Connected)
+            throw new Exception("Double click should collapse the hotbar once and keep it running");
+        tray.Suspend();
         if (tray.Current != null || resumed.TimersActive || current!.Connected)
-            throw new Exception("Expanded suspension failed");
-        Console.WriteLine("OK second suspension from expanded mode");
+            throw new Exception("Suspension after resume failed");
+        Console.WriteLine("OK double clicks keep the widget running after resume");
         control.IsEnabled = false;
     }
 }

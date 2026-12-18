@@ -126,11 +126,11 @@ internal static class CapsuleChecks
             check(widget.BarControls.IsAncestorOf(widget.Play) && widget.BarSeek.IsAncestorOf(widget.Progress) &&
                 Math.Abs(widget.Pill.ActualHeight - 44) <= .51 && Math.Abs(widget.Pill.ActualWidth - 472) <= .51, "original hotbar layout");
             bool suspended = false;
-            widget.SuspendRequested += () => suspended = true;
+            settings.SuspendRequested += () => suspended = true;
             widget.HandlePress(widget.Cover, 1);
-            widget.HandlePress(widget.Cover, 2);
-            check(suspended && settings.HotbarHint.Visibility == Visibility.Visible, "hotbar double click still suspends");
-            suspended = false;
+            check(widget.HandlePress(widget.Cover, 2) && !widget.Full.IsHitTestVisible && !suspended,
+                "hotbar double click collapses once without suspending");
+            check(settings.HotbarHint.Visibility == Visibility.Visible, "hotbar controls hint");
             Click(settings.CapsuleMode);
             widget.ShowSong(track with { Title = "A very long song name with many additional words", IsSpotify = true }, false);
             widget.HandlePress(widget.OneLine, 1);
@@ -166,6 +166,8 @@ internal static class CapsuleChecks
             settings.Visualizer.IsChecked = false;
             settings.Visualizer.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
             check(widget.Pill.Width == 176 && widget.Meter.Visibility == Visibility.Collapsed, "no visualizer");
+            Click(settings.SuspendButton);
+            check(suspended, "settings button still requests suspension");
             settings.Close();
             widget.Close();
             var restored = new Widget(null, new SpotifySession(new SpotifyChecks()), Preferences.Load(path));

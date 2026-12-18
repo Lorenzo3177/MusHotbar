@@ -199,12 +199,12 @@
     </Grid>
    </Button>
    <TextBlock Text="Управление" Margin="0,5,0,5" FontWeight="SemiBold" FontSize="13"/>
-   <TextBlock x:Name="HotbarHint" Text="Двойной щелчок по хот-бару остановит виджет." FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+   <TextBlock x:Name="HotbarHint" Text="Щёлкните по обложке или названию, чтобы раскрыть или свернуть хот-бар." FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
    <TextBlock x:Name="CapsuleHint" Text="Зажмите ЛКМ и смахните капсулу влево или вправо. Нажмите Ctrl + \ для возврата." FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
    <TextBlock Text="Дважды нажмите на значок в трее, чтобы включить виджет или открыть настройки." FontSize="12.5" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0"/>
    <Button x:Name="RestoreButton" Content="Вернуть капсулу" Background="{DynamicResource Over}" Margin="0,8,0,0" Click="Restore" Visibility="Collapsed"/>
    <Grid Margin="0,18,0,0">
-    <Button HorizontalAlignment="Left" Background="{DynamicResource Over}" Height="36" Padding="16,0" Click="Pause">
+    <Button x:Name="SuspendButton" HorizontalAlignment="Left" Background="{DynamicResource Over}" Height="36" Padding="16,0" Click="Pause">
      <StackPanel Orientation="Horizontal">
       <Path Fill="{DynamicResource Spectrum}" VerticalAlignment="Center" Margin="0,0,9,0" Data="M0,0 H3 V12 H0 Z M7,0 H10 V12 H7 Z"/>
       <TextBlock Text="Остановить виджет" FontWeight="SemiBold" FontSize="13"/>

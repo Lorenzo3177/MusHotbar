@@ -153,12 +153,10 @@ class Checks
             Check(widget.Pill.CornerRadius.TopLeft == Math.Clamp(radius, 0, 22), "corner limit");
         }
         widget.Options.CornerRadius = originalRadius;
-        var suspended = false;
-        widget.SuspendRequested += () => suspended = true;
         widget.HandlePress(widget.OneLine, 1);
         Check(widget.Full.IsHitTestVisible && widget.Full.Visibility == Visibility.Visible, "first press is immediate");
-        widget.HandlePress(widget.PlayIcon, 2);
-        Check(suspended, "newly revealed button does not steal double-click");
+        Check(widget.HandlePress(widget.PlayIcon, 2) && widget.Full.IsHitTestVisible,
+            "hotbar double click opens once without triggering the newly revealed button");
         widget.Expand(false, false);
         Check(!widget.HandlePress(widget.Play, 1) && !widget.HandlePress(widget.Play, 2), "transport excluded");
         var visual = new DrawingVisual();
