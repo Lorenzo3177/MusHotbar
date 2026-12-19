@@ -1,4 +1,7 @@
-# MusHotbar · Linux Mint Xfce
+# MusHotbar · Linux Mint Xfce · Beta
+
+> [!WARNING]
+> **Это бета-версия.** Работа над MusHotbar для Linux продолжается. Возможны ошибки и сбои.
 
 Музыкальная капсула у верхнего края экрана. Эта ветка предназначена для **Linux Mint 22.x, Xfce, X11, amd64**. [Версия для Windows](https://github.com/Lorenzo3177/MusHotbar/tree/main) остаётся в `main`.
 
