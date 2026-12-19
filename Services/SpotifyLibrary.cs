@@ -92,7 +92,7 @@ internal sealed partial class SpotifySession
             return new MusicRow(kind, data.Text("id"), data.Text("name"), Description(data), image, i + query.Offset)
             {
                 Duration = data.Field("duration_ms").ValueKind == JsonValueKind.Number ?
-                    Widget.Time(data.GetProperty("duration_ms").GetDouble() / 1000) : ""
+                    Playback.Time(data.GetProperty("duration_ms").GetDouble() / 1000) : ""
             };
         }).OfType<MusicRow>().ToArray();
         var next = query.Offset + entries.Length;
@@ -130,7 +130,7 @@ internal sealed partial class SpotifySession
         return false;
     }
 
-    // Only use the account's current URI if the Windows media session agrees.
+    // Only use the account's current URI if the MPRIS session agrees.
     internal static bool Matches(Track song, JsonElement track)
     {
         static string Normal(string text) => Regex.Replace(text.Trim().Normalize().ToUpperInvariant(), @"\s+", " ");

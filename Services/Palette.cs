@@ -47,20 +47,17 @@ internal record Palette(Color Left, Color Right, Color Text, Color Secondary, Co
                    Blend(x, y, .4, 40), Blend(x, y, .4, 85));
     }
 
-    public static Palette From(BitmapSource image)
+    public static Palette From(SkiaSharp.SKBitmap image)
     {
         // Equal-area grid. Group near hues so a smooth sky is not outvoted by a logo.
-        var bitmap = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
-        int w = bitmap.PixelWidth, h = bitmap.PixelHeight;
-        byte[] raw = new byte[w * h * 4];
-        bitmap.CopyPixels(raw, w * 4, 0);
+        int w = image.Width, h = image.Height;
         var bins = new (double R, double G, double B, double Weight)[27];
         for (int j = 0; j < 48; j++)
             for (int i = 0; i < 48; i++)
             {
-                int p = 4 * ((j * h / 48) * w + i * w / 48);
-                int r = raw[p + 2], g = raw[p + 1], b = raw[p];
-                if (raw[p + 3] < 128) continue;
+                var pixel = image.GetPixel(i * w / 48, j * h / 48);
+                if (pixel.Alpha < 128) continue;
+                int r = pixel.Red, g = pixel.Green, b = pixel.Blue;
                 int high = Math.Max(r, Math.Max(g, b)), low = Math.Min(r, Math.Min(g, b));
                 double d = high - low;
                 int index;

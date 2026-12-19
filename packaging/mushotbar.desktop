@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=MusHotbar
+Comment=Music capsule for Xfce
+Comment[ru]=Музыкальная капсула для Xfce
+Exec=mushotbar
+Icon=mushotbar
+Categories=AudioVideo;Audio;Player;
+Terminal=false
+StartupNotify=false
+Actions=Spotify;
+
+[Desktop Action Spotify]
+Name=Spotify mini player
+Name[ru]=Мини-плеер Spotify
+Exec=mushotbar --spotify

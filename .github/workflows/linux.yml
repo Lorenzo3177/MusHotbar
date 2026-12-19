@@ -1,0 +1,41 @@
+name: Linux Xfce
+on:
+  push:
+    branches: [Linux-port]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install build and X11 test tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libxext-dev libx11-dev desktop-file-utils xvfb xauth xdotool xfwm4 dbus-x11 python3-dbus python3-gi pulseaudio imagemagick x11-xserver-utils
+      - run: dotnet run -c Release --project tests
+      - run: bash packaging/build.sh
+      - name: Install and exercise the actual package
+        run: |
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
+          mushotbar --version
+          dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 +extension COMPOSITE' bash -x tests/desktop.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xfce-test
+          path: dist/screens/
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mushotbar-linux
+          path: |
+            dist/*.deb
+            dist/*.txt
+          retention-days: 7

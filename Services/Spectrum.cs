@@ -1,8 +1,10 @@
 using NAudio.Dsp;
-using NAudio.Wave;
+using System.Diagnostics;
+using System.Buffers.Binary;
 
 namespace MusHotbar;
 
+// PipeWire's PulseAudio bridge and PulseAudio both provide the default monitor.
 internal sealed class Spectrum : IDisposable
 {
     const int Size = 2048;
@@ -10,53 +12,48 @@ internal sealed class Spectrum : IDisposable
     readonly float[] samples = new float[Size], peaks = new float[Count];
     readonly Complex[] fft = new Complex[Size];
     int used;
-    WasapiLoopbackCapture? capture;
-    long retry;
-    volatile bool stopped;
-    internal bool Capturing => capture != null;
+    CancellationTokenSource? active;
+    public bool Running => active != null;
 
-    public void Start()
+    internal void SetActive(bool enabled)
     {
-        if (stopped) Dispose();
-        if (capture != null || Environment.TickCount64 < retry) return;
-        retry = Environment.TickCount64 + 5000;
-        try
-        {
-            capture = new WasapiLoopbackCapture();
-            capture.DataAvailable += Data;
-            capture.RecordingStopped += Stopped;
-            capture.StartRecording();
-        }
-        catch (Exception ex) { Log.Error(ex); Dispose(); retry = Environment.TickCount64 + 10000; }
+        if (Running == enabled) return;
+        if (!enabled) { Dispose(); return; }
+        active = new();
+        var token = active.Token;
+        _ = Task.Run(() => Capture(token));
     }
 
-    void Stopped(object? sender, StoppedEventArgs args)
+    async Task Capture(CancellationToken token)
     {
-        if (sender == capture) stopped = true;
-    }
-
-    void Data(object? sender, WaveInEventArgs args)
-    {
-        if (sender is not WasapiLoopbackCapture device || device != capture) return;
-        var fmt = device.WaveFormat;
-        int step = fmt.BitsPerSample / 8;
-        var buffer = args.Buffer;
-        for (int i = 0; i + fmt.BlockAlign <= args.BytesRecorded; i += fmt.BlockAlign)
+        var bytes = new byte[2048];
+        while (!token.IsCancellationRequested)
         {
-            float sample = 0;
-            for (int channel = 0; channel < Math.Min(2, fmt.Channels); channel++)
+            try
             {
-                int k = i + channel * step;
-                sample += step switch
+                var info = new ProcessStartInfo("/usr/bin/parec",
+                    "--device=@DEFAULT_MONITOR@ --format=s16le --channels=1 --rate=44100 --latency-msec=45 --raw")
+                    { RedirectStandardOutput = true, UseShellExecute = false };
+                using var process = Process.Start(info)!;
+                using var stop = token.Register(() => { try { process.Kill(); } catch (InvalidOperationException) { } });
+                try
                 {
-                    4 when fmt.Encoding != WaveFormatEncoding.Pcm => BitConverter.ToSingle(buffer, k),
-                    4 => BitConverter.ToInt32(buffer, k) / 2147483648f,
-                    3 => ((buffer[k + 2] << 24) | (buffer[k + 1] << 16) | (buffer[k] << 8)) / 2147483648f,
-                    2 => BitConverter.ToInt16(buffer, k) / 32768f,
-                    _ => 0
-                };
+                    while (!token.IsCancellationRequested)
+                    {
+                        await process.StandardOutput.BaseStream.ReadExactlyAsync(bytes, token);
+                        lock (peaks)
+                        {
+                            if (token.IsCancellationRequested) return;
+                            for (int i = 0; i < bytes.Length; i += 2)
+                                Push(BinaryPrimitives.ReadInt16LittleEndian(bytes.AsSpan(i)) / 32768f, 44100);
+                        }
+                    }
+                }
+                finally { if (!process.HasExited) process.Kill(); }
             }
-            Push(sample / Math.Min(2, fmt.Channels), fmt.SampleRate);
+            catch (Exception e) when (!token.IsCancellationRequested) { Log.Error(e); }
+            catch (Exception) when (token.IsCancellationRequested) { return; }
+            await Task.Delay(TimeSpan.FromSeconds(5), token);
         }
     }
 
@@ -100,15 +97,9 @@ internal sealed class Spectrum : IDisposable
 
     public void Dispose()
     {
-        var old = capture;
-        capture = null;
-        stopped = false;
-        if (old == null) return;
-        old.DataAvailable -= Data;
-        old.RecordingStopped -= Stopped;
-        try { old.Dispose(); } catch (Exception ex) { Log.Error(ex); }
-        used = 0;
-        retry = 0;
-        lock (peaks) Array.Clear(peaks);
+        active?.Cancel();
+        active?.Dispose();
+        active = null;
+        lock (peaks) { used = 0; Array.Clear(peaks); }
     }
 }

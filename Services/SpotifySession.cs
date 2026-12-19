@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -16,7 +15,6 @@ internal sealed class SpotifyError(string message, int status = 0) : Exception(m
 
 internal sealed partial class SpotifySession : IDisposable
 {
-    static string FilePath => Path.Combine(Log.Home, "spotify.bin");
     readonly HttpClient http;
     readonly SemaphoreSlim mutex = new(1, 1);
     readonly CancellationTokenSource lifetime = new();
@@ -39,14 +37,22 @@ internal sealed partial class SpotifySession : IDisposable
             expires = DateTimeOffset.UtcNow.AddHours(1);
             return;
         }
-        try
+    }
+
+    internal bool SavedInKeyring { get; private set; }
+
+    internal async Task Restore()
+    {
+        if (!persistent) return;
+        int original = version;
+        var pair = await Keyring.Load();
+        if (pair is [string id, string token] && original == version && !Connected)
         {
-            if (!File.Exists(FilePath)) return;
-            var raw = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), null, DataProtectionScope.CurrentUser);
-            var pair = JsonSerializer.Deserialize<string[]>(raw);
-            if (pair is [string id, string token]) { ClientId = id; refresh = token; }
+            ClientId = id;
+            refresh = token;
+            SavedInKeyring = true;
+            Changed?.Invoke();
         }
-        catch (Exception ex) { Log.Error(ex); }
     }
 
     async Task Exchange(string id, Dictionary<string, string> values, CancellationToken ct)
@@ -70,10 +76,8 @@ internal sealed partial class SpotifySession : IDisposable
         if (requestVersion != version) throw new OperationCanceledException();
         if (persistent && next != refresh)
         {
-            Directory.CreateDirectory(Log.Home);
-            byte[] data = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(new[] { id, next }), null, DataProtectionScope.CurrentUser);
-            File.WriteAllBytes(FilePath + ".tmp", data);
-            File.Move(FilePath + ".tmp", FilePath, true);
+            SavedInKeyring = await Keyring.Save(id, next);
+            if (requestVersion != version) throw new OperationCanceledException();
         }
         ClientId = id;
         access = bearer;
@@ -121,7 +125,8 @@ internal sealed partial class SpotifySession : IDisposable
 
     internal void Logout()
     {
-        if (persistent) File.Delete(FilePath);
+        if (persistent) _ = Keyring.Clear();
+        SavedInKeyring = false;
         version++;
         refresh = access = "";
         Changed?.Invoke();

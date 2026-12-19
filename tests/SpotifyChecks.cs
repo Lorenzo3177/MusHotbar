@@ -8,10 +8,6 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using MusHotbar;
 
 internal sealed class SpotifyChecks : HttpMessageHandler
@@ -86,7 +82,8 @@ internal sealed class SpotifyChecks : HttpMessageHandler
             await client.ConnectAsync((IPEndPoint)tcp.LocalEndpoint, ct);
             using var stream = client.GetStream();
             await stream.WriteAsync(Encoding.ASCII.GetBytes($"GET /callback?code={oauthState}&state={oauthState} HTTP/1.1\r\nHost: {tcp.LocalEndpoint}\r\n\r\n"), ct);
-            await stream.ReadAsync(new byte[512], ct);
+            int received = await stream.ReadAsync(new byte[512], ct);
+            Expect((received > 0) == (oauthState == "expected"));
         }
         Expect(await wait == "expected");
         var handler = new SpotifyChecks();
@@ -140,113 +137,4 @@ internal sealed class SpotifyChecks : HttpMessageHandler
         Console.WriteLine("OK OAuth callback, state, PKCE, search, artist, albums, singles, shelves, playlist formats, favorites, queue, controls, DJ");
     }
 
-    internal static void Preview(BitmapSource[] art)
-    {
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext());
-        var handler = new SpotifyChecks();
-        using var session = new SpotifySession(handler);
-        var widget = new Widget(null, session, new Preferences());
-        widget.ShowSong(new Track("Sunset Drive", "FM-84", art[1], Palette.From(art[1]), true), false);
-        widget.Expand(true, false);
-        widget.ShowPlayback(new Playback(false, true, true, true, true, 0, 268, 84));
-        var mini = new SpotifyWindow(widget, session) { ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
-        mini.Show();
-        Checks.RenderFor(650);
-        if (mini.Items.Items.Count != 1 || widget.Heart.Visibility != Visibility.Visible || widget.DjLink.Visibility != Visibility.Visible)
-            throw new Exception("Missing library, heart or DJ");
-        static void Click(Button b)
-        {
-            if (!b.IsEnabled || b.Visibility != Visibility.Visible) throw new Exception(b.Name + " unavailable");
-            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Checks.RenderFor(80);
-        }
-        void ChooseFirst()
-        {
-            var container = (ContentPresenter)mini.Items.ItemContainerGenerator.ContainerFromIndex(0);
-            Click((Button)VisualTreeHelper.GetChild(container, 0));
-        }
-        if (!mini.SeekBar.CanSeek || mini.Duration.Text != "4:28") throw new Exception("Missing timeline");
-        Click(mini.ToggleSong);
-        if (!handler.paused || mini.ToggleSong.ToolTip as string != "Воспроизвести") throw new Exception("Pause");
-        Click(mini.ToggleSong);
-        Click(mini.NextSong);
-        if (handler.command != "me/player/next") throw new Exception("Next");
-        Click(mini.PrevSong);
-        if (handler.command != "me/player/previous") throw new Exception("Previous");
-        widget.Heart.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
-        Checks.RenderFor(350);
-        if (!handler.liked) throw new Exception("Missing like action");
-
-        string[] names = { "Sunset Drive", "Ocean Floor", "Porcelain Sky", "Blue Hour", "After the Rain" };
-        string[] artists = { "FM-84", "June Lights", "Slow Motion", "Northern Line", "Dusk Avenue", "Analog Club", "Echo Lake" };
-        var paths = art.Select((a, i) =>
-        {
-            var path = Path.Combine(AppContext.BaseDirectory, "sample" + i + ".png");
-            Checks.Save(a, path);
-            return path;
-        }).ToArray();
-        mini.Items.ItemsSource = names.Select((title, i) => new MusicRow("track", Id, title, artists[i], paths[(i + 1) % paths.Length], i)
-        { Duration = Widget.Time(268 - i * 11) }).ToArray();
-        mini.PlayerCover.Background = widget.Cover.Background;
-        widget.ShowPlayback(new Playback(true, true, true, true, true, 0, 268, 84, Environment.TickCount64));
-        mini.PlayShape.Data = widget.PlayIcon.Data;
-        mini.PrevSong.IsEnabled = mini.NextSong.IsEnabled = mini.ToggleSong.IsEnabled = true;
-        mini.Range.Text = "1 – 5";
-        mini.NextPage.IsEnabled = false;
-        mini.Panel.UpdateLayout();
-        Checks.RenderFor(150);
-        Render(mini.Panel, 530, 684, "dist/spotify.png");
-        widget.ShowPlayback(new Playback(true, true, true, true, true, 0, 268, 84, Environment.TickCount64));
-        Render(widget.Scene, 546, 48, "dist/spotify-widget.png");
-        handler.liked = false;
-        Click(mini.SaveSong);
-        if (!handler.liked) throw new Exception("Favorite not saved");
-        if (mini.SaveSong.ToolTip as string != "В любимых Spotify") throw new Exception("Save from mini");
-        mini.Query.Text = "A&B";
-        Click(mini.FindButton);
-        Click(mini.FindAlbums);
-        ChooseFirst();
-        if (mini.Heading.Text != "Atlas") throw new Exception("Album");
-        Click(mini.Back);
-        mini.Query.Text = "FM-84";
-        Click(mini.FindArtists);
-        ChooseFirst();
-        if (mini.ArtistName.Text != "FM-84" || mini.Items.Items.Count != 1) throw new Exception("Artist");
-        Click(mini.PlayArtist);
-        if (handler.playback?.Contains("spotify:artist:") != true) throw new Exception("Listen");
-        Click(mini.ArtistSingles);
-        if (((MusicRow)mini.Items.Items[0]).Name != "Single") throw new Exception("Singles");
-        Click(mini.ArtistAlbums);
-        ChooseFirst();
-        ChooseFirst();
-        if (handler.playback?.Contains("spotify:album:") != true) throw new Exception("Album context");
-        Click(mini.Back);
-        Click(mini.ArtistTracks);
-        mini.Portrait.Source = art[2];
-        mini.PlayerCover.Background = widget.Cover.Background;
-        mini.Items.ItemsSource = names.Take(4).Select((title, i) => new MusicRow("track", Id, title, "FM-84", paths[(i + 1) % paths.Length], i)
-        { Duration = Widget.Time(268 - i * 11) }).ToArray();
-        mini.Range.Text = "1 – 4";
-        Checks.RenderFor(80);
-        Render(mini.Panel, 530, 684, "dist/spotify-artist.png");
-        Click(mini.Back);
-        if (((MusicRow)mini.Items.Items[0]).Kind != "artist") throw new Exception("Back to search");
-        Click(mini.ReturnLibrary);
-        if (mini.Heading.Text != "Любимые треки" || mini.Query.Text != "") throw new Exception("Library");
-        session.Logout();
-        Checks.RenderFor(120);
-        Render(mini.Panel, 530, 684, "dist/spotify-login.png");
-        mini.Close();
-        widget.Close();
-        Console.WriteLine("OK mini window and widget actions");
-    }
-    static void Render(FrameworkElement element, int w, int h, string path)
-    {
-        element.Measure(new Size(w, h));
-        element.Arrange(new Rect(0, 0, w, h));
-        element.UpdateLayout();
-        var image = new RenderTargetBitmap(2 * w, 2 * h, 192, 192, PixelFormats.Pbgra32);
-        image.Render(element);
-        Checks.Save(image, path);
-    }
 }
