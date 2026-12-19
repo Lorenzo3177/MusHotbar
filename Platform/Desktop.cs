@@ -14,8 +14,11 @@ internal sealed class Desktop : IDisposable
         if (!OperatingSystem.IsLinux()) return;
         try
         {
-            helper = new Process { StartInfo = new(Path.Combine(AppContext.BaseDirectory, "mushotbar-x11"))
-                { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true } };
+            helper = new Process
+            {
+                StartInfo = new(Path.Combine(AppContext.BaseDirectory, "mushotbar-x11"))
+                { UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true }
+            };
             helper.OutputDataReceived += (_, e) => Dispatcher.UIThread.Post(() =>
             {
                 switch (e.Data)
@@ -44,7 +47,7 @@ internal sealed class Desktop : IDisposable
 
     internal void Send(string command)
     {
-        try { if (helper is { HasExited:false }) helper.StandardInput.WriteLine(command); }
+        try { if (helper is { HasExited: false }) helper.StandardInput.WriteLine(command); }
         catch (IOException e) { Log.Error(e); }
     }
 

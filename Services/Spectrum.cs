@@ -33,7 +33,7 @@ internal sealed class Spectrum : IDisposable
             {
                 var info = new ProcessStartInfo("/usr/bin/parec",
                     "--device=@DEFAULT_MONITOR@ --format=s16le --channels=1 --rate=44100 --latency-msec=45 --raw")
-                    { RedirectStandardOutput = true, UseShellExecute = false };
+                { RedirectStandardOutput = true, UseShellExecute = false };
                 using var process = Process.Start(info)!;
                 using var stop = token.Register(() => { try { process.Kill(); } catch (InvalidOperationException) { } });
                 try

@@ -118,7 +118,7 @@ internal sealed class Media : IDisposable
 internal static class Covers
 {
     static readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { MaxResponseContentBufferSize = 8 * 1024 * 1024, Timeout = TimeSpan.FromSeconds(8) };
+    { MaxResponseContentBufferSize = 8 * 1024 * 1024, Timeout = TimeSpan.FromSeconds(8) };
 
     internal static async Task<(Bitmap? Art, Palette Theme)> Load(string? url, CancellationToken token)
     {

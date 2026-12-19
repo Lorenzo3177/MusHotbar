@@ -1,5 +1,6 @@
 """Isolated test player on the temporary D-Bus session in CI."""
 import dbus
+import os
 import dbus.service
 import dbus.mainloop.glib
 from gi.repository import GLib
@@ -15,11 +16,11 @@ class TestPlayer(dbus.service.Object):
     def GetAll(self, interface):
         assert interface == player
         return dict(PlaybackStatus="Playing" if self.playing else "Paused",
-                    Metadata=dbus.Dictionary({"xesam:title": "Northern Lights",
-                                              "xesam:artist": dbus.Array(["MusHotbar"], signature="s"),
+                    Metadata=dbus.Dictionary({"xesam:title": os.getenv("DEMO_TITLE", "Northern"),
+                                              "xesam:artist": dbus.Array([os.getenv("DEMO_ARTIST", "MusHotbar")], signature="s"),
                                               "mpris:length": dbus.Int64(225000000),
                                               "mpris:trackid": dbus.ObjectPath("/track/1"),
-                                              "mpris:artUrl": "file:///usr/share/icons/hicolor/256x256/apps/mushotbar.png"},
+                                              "mpris:artUrl": os.getenv("DEMO_ART", "file:///usr/share/icons/hicolor/256x256/apps/mushotbar.png")},
                                              signature="sv"),
                     CanPlay=True, CanPause=True, CanGoNext=True, CanGoPrevious=True,
                     CanSeek=True, Position=dbus.Int64(84000000))

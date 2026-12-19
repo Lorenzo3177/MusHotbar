@@ -59,20 +59,20 @@ internal sealed class App : Application
             Icon = new WindowIcon(image);
             Widget = new Capsule(this);
             var menu = new NativeMenu();
-            void Item(string title,Action click)
+            void Item(string title, Action click)
             {
                 var item = new NativeMenuItem(title);
-                item.Click += (_,_) => click();
+                item.Click += (_, _) => click();
                 menu.Items.Add(item);
             }
-            Item("Настройки",OpenSettings);
-            Item("Вернуть капсулу",()=> { if(Widget.State.Suspended) Suspend(false); Widget.Restore(); });
-            Item("Мини-плеер Spotify",OpenSpotify);
-            Item("Выйти",Quit);
-            tray = new TrayIcon { Icon=Icon,ToolTipText="MusHotbar",Menu=menu,IsVisible=true };
-            tray.Clicked += (_,_) => OpenSettings();
-            TrayIcon.SetIcons(this,new TrayIcons { tray });
-            desktop.Exit += (_,_) =>
+            Item("Настройки", OpenSettings);
+            Item("Вернуть капсулу", () => { if (Widget.State.Suspended) Suspend(false); Widget.Restore(); });
+            Item("Мини-плеер Spotify", OpenSpotify);
+            Item("Выйти", Quit);
+            tray = new TrayIcon { Icon = Icon, ToolTipText = "MusHotbar", Menu = menu, IsVisible = true };
+            tray.Clicked += (_, _) => OpenSettings();
+            TrayIcon.SetIcons(this, new TrayIcons { tray });
+            desktop.Exit += (_, _) =>
             {
                 life.Cancel();
                 display.Stop();
@@ -83,7 +83,7 @@ internal sealed class App : Application
                 tray.Dispose();
             };
             Desktop.Shortcut += Shortcut;
-            display.Tick += (_,_) => { if(!Widget.State.Suspended) Widget.PositionOnScreen(); };
+            display.Tick += (_, _) => { if (!Widget.State.Suspended) Widget.PositionOnScreen(); };
             Dispatcher.UIThread.Post(() =>
             {
                 _ = Listen(life.Token);
@@ -105,15 +105,15 @@ internal sealed class App : Application
         {
             while (!token.IsCancellationRequested)
             {
-                using var server = new NamedPipeServerStream(Program.Name,PipeDirection.In,1,
-                    PipeTransmissionMode.Byte,PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                using var server = new NamedPipeServerStream(Program.Name, PipeDirection.In, 1,
+                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(token);
                 var command = new byte[1];
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(2000);
                 try
                 {
-                    if (await server.ReadAsync(command,timeout.Token) == 1)
+                    if (await server.ReadAsync(command, timeout.Token) == 1)
                     {
                         if (command[0] == 1) Shortcut();
                         else OpenSettings();
@@ -146,7 +146,7 @@ internal sealed class App : Application
         if (settings == null)
         {
             settings = new Settings(this);
-            settings.Closed += (_,_) => settings = null;
+            settings.Closed += (_, _) => settings = null;
         }
         settings.Show();
         settings.Activate();
@@ -158,7 +158,7 @@ internal sealed class App : Application
         if (mini == null)
         {
             mini = new Mini(this);
-            mini.Closed += (_,_) => mini = null;
+            mini.Closed += (_, _) => mini = null;
         }
         mini.Show();
         mini.Activate();

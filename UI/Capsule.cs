@@ -37,7 +37,7 @@ internal sealed partial class Capsule : Window
         this.app = app;
         Title = "MusHotbar";
         Background = Brushes.Transparent;
-        TransparencyLevelHint = new[] {WindowTransparencyLevel.Transparent};
+        TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
         SystemDecorations = SystemDecorations.None;
         CanResize = ShowInTaskbar = ShowActivated = false;
         Topmost = true;
@@ -102,8 +102,8 @@ internal sealed partial class Capsule : Window
     internal async void Update(Snapshot? next)
     {
         var same = next != null && source != null &&
-            (source.Bus,source.Id,source.Title,source.Artist,source.Cover) ==
-            (next.Bus,next.Id,next.Title,next.Artist,next.Cover);
+            (source.Bus, source.Id, source.Title, source.Artist, source.Cover) ==
+            (next.Bus, next.Id, next.Title, next.Artist, next.Cover);
         source = next;
         playback = next?.State ?? new();
         State.Update(next != null, playback.Playing, Now);
@@ -220,8 +220,8 @@ internal sealed partial class Capsule : Window
         var p = e.GetPosition(surface);
         var delta = p - press.Value;
         if (seeking) seek = Math.Clamp((p.X - 62) / 240, 0, 1);
-        else if (action == "" && (dragged |= delta.X*delta.X + delta.Y*delta.Y > 36))
-            swipe = Math.Abs(delta.X) > Math.Abs(delta.Y) * 1.4 ? Math.Clamp(delta.X/48, -1.5, 1.5) : 0;
+        else if (action == "" && (dragged |= delta.X * delta.X + delta.Y * delta.Y > 36))
+            swipe = Math.Abs(delta.X) > Math.Abs(delta.Y) * 1.4 ? Math.Clamp(delta.X / 48, -1.5, 1.5) : 0;
         Wake();
     }
 
@@ -235,7 +235,7 @@ internal sealed partial class Capsule : Window
     void Up(object? sender, PointerReleasedEventArgs e)
     {
         if (press == null || e.InitialPressMouseButton != MouseButton.Left) return;
-        Move(sender,e);
+        Move(sender, e);
         var p = e.GetPosition(surface);
         var delta = p - press.Value;
         var cmd = action;

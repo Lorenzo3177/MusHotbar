@@ -59,7 +59,9 @@ internal static class Keyring
         {
             var info = new ProcessStartInfo("/usr/bin/secret-tool", verb + " application mushotbar service spotify")
             {
-                RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false
             };
             using var tool = Process.Start(info)!;
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -83,6 +85,6 @@ internal static class Keyring
         catch (JsonException) { return null; }
     }
     internal static async Task<bool> Save(string id, string token) =>
-        await Run("store --label=MusHotbar", JsonSerializer.Serialize(new[]{id, token})) != null;
+        await Run("store --label=MusHotbar", JsonSerializer.Serialize(new[] { id, token })) != null;
     internal static Task Clear() => Run("clear");
 }

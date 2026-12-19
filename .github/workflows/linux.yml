@@ -18,7 +18,7 @@ jobs:
       - name: Install build and X11 test tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libxext-dev libx11-dev desktop-file-utils xvfb xauth xdotool xfwm4 dbus-x11 python3-dbus python3-gi pulseaudio imagemagick x11-xserver-utils
+          sudo apt-get install -y --no-install-recommends libxext-dev libx11-dev desktop-file-utils xvfb xauth xdotool xfwm4 dbus-x11 python3-dbus python3-gi pulseaudio imagemagick x11-xserver-utils x11-utils wmctrl
       - run: dotnet run -c Release --project tests
       - run: bash packaging/build.sh
       - name: Install and exercise the actual package

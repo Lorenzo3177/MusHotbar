@@ -2,7 +2,12 @@
 
 Музыкальная капсула у верхнего края экрана. Эта ветка предназначена для **Linux Mint 22.x, Xfce, X11, amd64**. [Версия для Windows](https://github.com/Lorenzo3177/MusHotbar/tree/main) остаётся в `main`.
 
-[Предварительный выпуск для Linux](https://github.com/Lorenzo3177/MusHotbar/releases/tag/v1.2.1-linux.1) · [Сборки и тесты](https://github.com/Lorenzo3177/MusHotbar/actions/workflows/linux.yml?query=branch%3ALinux-port)
+[Скачать пакет .deb для x86-64](https://github.com/Lorenzo3177/MusHotbar/releases/download/v1.2.1-linux.1/mushotbar_1.2.1-linux.1_amd64.deb) · [Описание предварительного выпуска](https://github.com/Lorenzo3177/MusHotbar/releases/tag/v1.2.1-linux.1)
+
+<p align="center">
+  <img src="docs/capsule-compact.png" alt="Капсула с визуализатором в Xfce" /><br/>
+  <img src="docs/capsule-expanded.png" alt="Раскрытая капсула с обложкой, перемоткой и управлением" />
+</p>
 
 ## Установка
 
@@ -45,4 +50,11 @@ dotnet run --project tests -c Release
 bash packaging/build.sh
 ~~~
 
-Сценарий GitHub Actions устанавливает пакет и проверяет его в изолированном сеансе X11 с Xfwm4, виртуальным экраном и тестовым MPRIS-плеером. Интеграция Spotify тестируется на локальных ответах API.
+Для проверки установленного пакета в отдельном сеансе X11 используйте виртуальный экран и тестовый MPRIS-плеер. Список инструментов есть в [сценарии сборки](.github/workflows/linux.yml). Запускайте проверку в тестовой среде с отдельным звуковым сервером PulseAudio.
+
+~~~bash
+sudo apt install ./dist/mushotbar_1.2.1-linux.1_amd64.deb
+dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 +extension COMPOSITE' bash tests/desktop.sh
+~~~
+
+Пакет предварительного выпуска проверен на Ubuntu 24.04 под WSL с Xfwm4 и Xvfb. Снимки выше сделаны в этом сеансе. Тесты Spotify используют локальные ответы API. Проверка на полноценной установке Mint и с реальным аккаунтом Spotify ещё предстоит.
