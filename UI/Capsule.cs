@@ -39,7 +39,8 @@ internal sealed partial class Capsule : Window
         Background = Brushes.Transparent;
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
         SystemDecorations = SystemDecorations.None;
-        CanResize = ShowInTaskbar = ShowActivated = false;
+        app.Desktop.Configure(this, capsule: true);
+        CanResize = ShowActivated = false;
         Topmost = true;
         Width = 364;
         Height = Gap + 170;
@@ -298,6 +299,7 @@ internal sealed partial class Capsule : Window
         if (!IsVisible)
         {
             PositionOnScreen();
+            app.Desktop.Shape(this, default, 0);
             Show();
             PositionOnScreen();
         }

@@ -1,5 +1,6 @@
 // Separate X connection so an occupied accelerator cannot change Avalonia's error handler.
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/XKBlib.h>
 #include <X11/keysym.h>
 #include <X11/Xatom.h>
@@ -67,17 +68,50 @@ static int is_fullscreen(int x, int y) {
         left <= x && top <= y && left + attr.width > x && top + attr.height > y;
 }
 
-// Leave the transparent part of the window available to the desktop below.
+// Ask the WM to update both hints on mapped windows, including after a remap.
+// Do not replace _NET_WM_STATE: Xfwm also stores the stacking mode there.
+static void skip_lists(Window w) {
+    XEvent e = {0};
+    e.xclient.type = ClientMessage;
+    e.xclient.window = w;
+    e.xclient.message_type = state;
+    e.xclient.format = 32;
+    e.xclient.data.l[0] = 1; // _NET_WM_STATE_ADD
+    e.xclient.data.l[1] = XInternAtom(d, "_NET_WM_STATE_SKIP_TASKBAR", False);
+    e.xclient.data.l[2] = XInternAtom(d, "_NET_WM_STATE_SKIP_PAGER", False);
+    e.xclient.data.l[3] = 1;
+    XSendEvent(d, root, False, SubstructureRedirectMask | SubstructureNotifyMask, &e);
+    XFlush(d);
+}
+
+// The effective input region is intersected with ShapeBounding by X11.
+// ShapeInput alone leaves a black rectangular surface without a compositor.
+static void drop(Window w, char *coords) {
+    XPoint vertices[64];
+    int count = 0, x, y, used;
+    while (count < 64 && sscanf(coords, "%d %d%n", &x, &y, &used) == 2) {
+        vertices[count++] = (XPoint){x, y};
+        coords += used;
+    }
+    if (count < 3) return;
+    Region path = XPolygonRegion(vertices, count, WindingRule);
+    XShapeCombineRegion(d, w, ShapeBounding, 0, 0, path, ShapeSet);
+    XDestroyRegion(path);
+    XFlush(d);
+}
+
 static void shape(Window w, int x, int y, int width, int height, int r) {
     if (!w || width < 0 || height < 0 || height > 4096) return;
+    if (r < 0 || width > 32767) return;
     if (r > height / 2) r = height / 2;
+    if (r > width / 2) r = width / 2;
     XRectangle lines[4096];
     for (int i = 0; i < height; ++i) {
         double dy = fmax(0, r - fmin(i + .5, height - i - .5));
         int pad = (int)round(r - sqrt(r*r - dy*dy));
         lines[i] = (XRectangle){ x+pad, y+i, width-2*pad, 1 };
     }
-    XShapeCombineRectangles(d, w, ShapeInput, 0, 0, lines, height, ShapeSet, YXBanded);
+    XShapeCombineRectangles(d, w, ShapeBounding, 0, 0, lines, height, ShapeSet, YXBanded);
     XFlush(d);
 }
 
@@ -106,10 +140,13 @@ int main(void) {
         }
         if (poll(fds, 2, -1) < 0) break;
         if (fds[0].revents) {
-            char line[180];
+            char line[1536];
             if (!fgets(line, sizeof(line), stdin)) break;
             unsigned long w;
             int x, y, width, height, radius;
+            int offset;
+            if (sscanf(line, "skip %lu", &w) == 1) skip_lists(w);
+            if (sscanf(line, "drop %lu%n", &w, &offset) == 1) drop(w, line + offset);
             if (sscanf(line, "shape %lu %d %d %d %d %d", &w, &x, &y, &width, &height, &radius) == 6)
                 shape(w, x, y, width, height, radius);
             if (sscanf(line, "check %d %d", &x, &y) == 2) {

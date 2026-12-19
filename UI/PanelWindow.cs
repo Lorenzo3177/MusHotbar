@@ -59,6 +59,11 @@ internal class PanelWindow : Window
         SystemDecorations = SystemDecorations.None;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         CanResize = false;
+        host.Desktop.Configure(this, capsule: false);
+        void ClipPanel() => host.Desktop.Shape(this, new Rect(ClientSize), 24);
+        Opened += (_, _) => ClipPanel();
+        SizeChanged += (_, _) => ClipPanel();
+        ScalingChanged += (_, _) => ClipPanel();
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
         Background = Brushes.Transparent;
         Width = width;

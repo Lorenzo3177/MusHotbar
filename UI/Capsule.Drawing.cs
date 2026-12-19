@@ -103,7 +103,12 @@ internal sealed partial class Capsule
         double scale = 1 - .075 * pull - .4 * exit;
         double x = Width / 2, y = Gap + height / 2;
         var rect = new Rect(x - width / 2, Gap, width, height);
-        app.Desktop.Shape(this, phase < 1 || State.Manual ? default : rect, radius);
+        if (phase >= 1)
+        {
+            var clipped = new Rect(x + shift - width * scale / 2, y - height * scale / 2,
+                width * scale, height * scale);
+            app.Desktop.Shape(this, clipped, radius * scale);
+        }
         var fill = Gradient(p.CapsuleLeft, p.CapsuleRight);
         var edge = new Pen(Ink(p.Edge), 1);
         if (phase < 1)
@@ -180,18 +185,33 @@ internal sealed partial class Capsule
             double tip = -3 + (y - size + 3) * detach;
             double shoulder = size * .5523;
             var shape = new StreamGeometry();
+            // Sample the very same curves for X11's integer window region.
+            var outline = new List<Point>(50) { new(x - stem, tip), new(x + stem, tip) };
             using (var c = shape.Open())
             {
-                c.BeginFigure(new Point(x - stem, tip), true);
-                c.LineTo(new Point(x + stem, tip));
+                void Curve(Point b, Point d, Point end)
+                {
+                    c.CubicBezierTo(b, d, end);
+                    var start = outline[^1];
+                    for (int i = 1; i <= 12; i++)
+                    {
+                        double u = i / 12d, v = 1 - u;
+                        double At(double p0, double p1, double p2, double p3) =>
+                            v*v*v*p0 + 3*v*v*u*p1 + 3*v*u*u*p2 + u*u*u*p3;
+                        outline.Add(new Point(At(start.X, b.X, d.X, end.X), At(start.Y, b.Y, d.Y, end.Y)));
+                    }
+                }
+                c.BeginFigure(outline[0], true);
+                c.LineTo(outline[1]);
                 double outer = x + stem + shoulder * detach;
                 double neck = tip + Math.Max(0, y - tip) * .55 * (1 - detach);
-                c.CubicBezierTo(new(outer, neck), new(x + size, y - shoulder), new(x + size, y));
-                c.CubicBezierTo(new(x + size, y + shoulder), new(x + shoulder, y + size), new(x, y + size));
-                c.CubicBezierTo(new(x - shoulder, y + size), new(x - size, y + shoulder), new(x - size, y));
-                c.CubicBezierTo(new(x - size, y - shoulder), new(2 * x - outer, neck), new(x - stem, tip));
+                Curve(new(outer, neck), new(x + size, y - shoulder), new(x + size, y));
+                Curve(new(x + size, y + shoulder), new(x + shoulder, y + size), new(x, y + size));
+                Curve(new(x - shoulder, y + size), new(x - size, y + shoulder), new(x - size, y));
+                Curve(new(x - size, y - shoulder), new(2 * x - outer, neck), new(x - stem, tip));
                 c.EndFigure(true);
             }
+            app.Desktop.Drop(this, outline);
             dc.DrawGeometry(brush, border, shape);
         }
         else
@@ -200,7 +220,9 @@ internal sealed partial class Capsule
             double half = size + (Compact / 2 - size) * spread + 5 * (spread - settle);
             double height = size + (20 - size) * spread - 3 * Math.Sin(Math.PI * spread);
             double r = height + (Options.Radius - height) * spread;
-            dc.DrawRectangle(brush, border, new Rect(x - half, y - height, 2 * half, 2 * height), r, r);
+            var bounds = new Rect(x - half, y - height, 2 * half, 2 * height);
+            app.Desktop.Shape(this, bounds, r);
+            dc.DrawRectangle(brush, border, bounds, r, r);
         }
     }
 }

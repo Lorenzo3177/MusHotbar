@@ -36,13 +36,39 @@ internal sealed class Desktop : IDisposable
         catch (Exception e) { Log.Error(e); helper?.Dispose(); helper = null; }
     }
 
+    internal void Configure(Window window, bool capsule)
+    {
+        window.ShowInTaskbar = false;
+        X11Properties.SetNetWmWindowType(window, capsule
+            ? Avalonia.Controls.Platform.X11NetWmWindowType.Dock
+            : Avalonia.Controls.Platform.X11NetWmWindowType.Utility);
+        window.Opened += (_, _) =>
+        {
+            if (window.TryGetPlatformHandle()?.Handle is { } id) Send($"skip {id}");
+        };
+    }
+
     string? shape;
+    internal void Drop(Window window, IEnumerable<Point> outline)
+    {
+        if (window.TryGetPlatformHandle()?.Handle is not { } id) return;
+        var cmd = new System.Text.StringBuilder($"drop {id}");
+        foreach (var point in outline)
+        {
+            cmd.Append(' ').Append((int)Math.Round(point.X * window.RenderScaling));
+            cmd.Append(' ').Append((int)Math.Round(point.Y * window.RenderScaling));
+        }
+        shape = null;
+        Send(cmd.ToString());
+    }
+
     internal void Shape(Window window, Rect bounds, double radius)
     {
         if (window.TryGetPlatformHandle()?.Handle is not { } id) return;
         int Px(double n) => (int)Math.Round(n * window.RenderScaling);
         string command = $"shape {id} {Px(bounds.X)} {Px(bounds.Y)} {Px(bounds.Width)} {Px(bounds.Height)} {Px(radius)}";
-        if (command != shape) Send(shape = command);
+        if (window is not Capsule) Send(command);
+        else if (command != shape) Send(shape = command);
     }
 
     internal void Send(string command)

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version='1.2.1~linux1'
-name="mushotbar_1.2.1-linux.1_amd64"
+version='1.2.1~linux2'
+name="mushotbar_1.2.1-linux.2_amd64"
 mkdir -p dist
 root="$(mktemp -d "$PWD/dist/package.XXXXXXXX")"
 app="$root/opt/mushotbar"

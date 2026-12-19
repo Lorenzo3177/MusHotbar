@@ -2,7 +2,7 @@
 
 Музыкальная капсула у верхнего края экрана. Эта ветка предназначена для **Linux Mint 22.x, Xfce, X11, amd64**. [Версия для Windows](https://github.com/Lorenzo3177/MusHotbar/tree/main) остаётся в `main`.
 
-[Скачать пакет .deb для x86-64](https://github.com/Lorenzo3177/MusHotbar/releases/download/v1.2.1-linux.1/mushotbar_1.2.1-linux.1_amd64.deb) · [Описание предварительного выпуска](https://github.com/Lorenzo3177/MusHotbar/releases/tag/v1.2.1-linux.1)
+[Скачать пакет .deb для x86-64](https://github.com/Lorenzo3177/MusHotbar/releases/download/v1.2.1-linux.2/mushotbar_1.2.1-linux.2_amd64.deb) · [Описание предварительного выпуска](https://github.com/Lorenzo3177/MusHotbar/releases/tag/v1.2.1-linux.2)
 
 <p align="center">
   <img src="docs/capsule-compact.png" alt="Капсула с визуализатором в Xfce" /><br/>
@@ -14,11 +14,11 @@
 Скачайте файл `.deb` из выпуска Linux и откройте его в установщике пакетов. Либо выполните в папке загрузки
 
 ~~~bash
-sudo apt install ./mushotbar_1.2.1-linux.1_amd64.deb
+sudo apt install ./mushotbar_1.2.1-linux.2_amd64.deb
 mushotbar
 ~~~
 
-Пакет содержит среду .NET. Для прозрачности и анимаций включите композитный менеджер в настройках Xfce. Для первого выпуска используйте сеанс X11. Wayland пока не поддерживается.
+Пакет содержит среду .NET. Капсула работает с включённым и выключенным композитным менеджером Xfce. Используйте сеанс X11. Wayland пока не поддерживается.
 
 ## Управление
 
@@ -28,7 +28,7 @@ mushotbar
 - При паузе свёрнутая капсула уходит вверх. Если нажать паузу в раскрытом плеере, отсчёт пяти секунд начинается после сворачивания.
 - Смахните капсулу влево или вправо с зажатой левой кнопкой. Первое нажатие <kbd>Ctrl</kbd> + <kbd>&#92;</kbd> вернёт её, следующее откроет мини-плеер Spotify. Если сочетание занято, в настройках клавиатуры Xfce назначьте свободную комбинацию команде `mushotbar --spotify`.
 - Правая кнопка открывает настройки. Выберите монитор, отступ сверху, скругление, визуализатор и автозапуск. Кнопка **«Остановить виджет»** приостанавливает виджет до активации из трея или повторного запуска команды `mushotbar`.
-- Для значка в трее добавьте модуль уведомлений Status Notifier на панель Xfce. Повторный запуск приложения также открывает настройки. Для фонового запуска используйте `mushotbar --background`.
+- Для значка в трее добавьте модуль уведомлений Status Notifier на панель Xfce. Капсула, настройки и мини-плеер скрыты с панели задач и из Alt+Tab. Повторный запуск приложения также открывает настройки. Для фонового запуска используйте `mushotbar --background`.
 
 Визуализатор читает общий выход PulseAudio или PipeWire с совместимостью PulseAudio через `parec`. Звуковые данные обрабатываются в памяти. Настройки находятся в `~/.config/mushotbar`, автозапуск — в `~/.config/autostart/mushotbar.desktop`.
 
@@ -53,7 +53,10 @@ bash packaging/build.sh
 Для проверки установленного пакета в отдельном сеансе X11 используйте виртуальный экран и тестовый MPRIS-плеер. Список инструментов есть в [сценарии сборки](.github/workflows/linux.yml). Запускайте проверку в тестовой среде с отдельным звуковым сервером PulseAudio.
 
 ~~~bash
-sudo apt install ./dist/mushotbar_1.2.1-linux.1_amd64.deb
+sudo apt install ./dist/mushotbar_1.2.1-linux.2_amd64.deb
+for compositor in off on; do
+    dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 +extension COMPOSITE' bash tests/windows.sh "$compositor"
+done
 dbus-run-session -- xvfb-run -a -s '-screen 0 1280x800x24 +extension COMPOSITE' bash tests/desktop.sh
 ~~~
 

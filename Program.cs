@@ -12,7 +12,7 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Contains("--version")) { Console.WriteLine("MusHotbar 1.2.1-linux.1"); return 0; }
+        if (args.Contains("--version")) { Console.WriteLine("MusHotbar 1.2.1-linux.2"); return 0; }
         using var instance = new Mutex(true, Name, out bool owner);
         if (!owner)
         {
